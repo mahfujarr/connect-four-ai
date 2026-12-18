@@ -136,3 +136,30 @@ footer {
         font-size: 14px;
     }
 }
+
+.controls {
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    gap: 12px;
+    margin-bottom: 20px;
+    flex-wrap: wrap;
+}
+
+.controls label {
+    font-size: 14px;
+    font-weight: bold;
+}
+
+.controls select {
+    padding: 10px;
+    border: 1px solid #cbd5e1;
+    border-radius: 6px;
+    background: white;
+    font-size: 14px;
+}
+
+.game-info {
+    justify-content: center;
+}
+

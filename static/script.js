@@ -1,14 +1,33 @@
 const boardElement = document.getElementById("board");
 const statusElement = document.getElementById("status");
 const restartButton = document.getElementById("restart");
+const modeSelector = document.getElementById("mode");
+
+const redLabel = document.getElementById("red-label");
+const yellowLabel = document.getElementById("yellow-label");
 
 let gameOver = false;
+let busy = false;
 
 async function getGameState() {
   const response = await fetch("/api/state");
+
+  if (!response.ok) {
+    throw new Error("Could not load game.");
+  }
+
   const data = await response.json();
 
+  modeSelector.value = data.mode;
+
+  updateLabels(data.mode);
   renderBoard(data);
+}
+
+function updateLabels(mode) {
+  redLabel.textContent = "Player 1";
+
+  yellowLabel.textContent = mode === "ai" ? "AI (Minimax)" : "Player 2";
 }
 
 function renderBoard(data) {
@@ -26,12 +45,18 @@ function renderBoard(data) {
 
       if (value === 1) {
         cell.classList.add("red");
-      } else if (value === 2) {
+      }
+
+      if (value === 2) {
         cell.classList.add("yellow");
       }
 
       cell.disabled =
-        gameOver || value !== 0 || !data.valid_moves.includes(col);
+        gameOver ||
+        busy ||
+        value !== 0 ||
+        !data.valid_moves.includes(col) ||
+        (data.mode === "ai" && data.current_player !== 1);
 
       cell.setAttribute("aria-label", `Row ${row + 1}, column ${col + 1}`);
 
@@ -51,7 +76,8 @@ function updateStatus(data) {
     if (data.winner === 1) {
       statusElement.textContent = "Red wins!";
     } else if (data.winner === 2) {
-      statusElement.textContent = "Yellow wins!";
+      statusElement.textContent =
+        data.mode === "ai" ? "AI wins!" : "Yellow wins!";
     } else {
       statusElement.textContent = "It's a draw!";
     }
@@ -59,44 +85,80 @@ function updateStatus(data) {
     return;
   }
 
-  statusElement.textContent =
-    data.current_player === 1 ? "Red's turn" : "Yellow's turn";
+  if (busy) {
+    statusElement.textContent = "Processing...";
+    return;
+  }
+
+  if (data.current_player === 1) {
+    statusElement.textContent = "Red's turn";
+  } else {
+    statusElement.textContent =
+      data.mode === "ai" ? "AI is thinking..." : "Yellow's turn";
+  }
 }
 
 async function makeMove(column) {
-  if (gameOver) return;
+  if (gameOver || busy) return;
 
-  const response = await fetch("/api/move", {
-    method: "POST",
-    headers: {
-      "Content-Type": "application/json",
-    },
-    body: JSON.stringify({ column }),
-  });
+  busy = true;
 
-  const data = await response.json();
+  try {
+    const response = await fetch("/api/move", {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify({ column }),
+    });
 
-  if (!response.ok) {
-    alert(data.error || "Move failed.");
-    return;
+    const data = await response.json();
+
+    if (!response.ok) {
+      throw new Error(data.error || "Move failed.");
+    }
+
+    renderBoard(data);
+  } catch (error) {
+    alert(error.message);
+    await getGameState();
+  } finally {
+    busy = false;
+    await getGameState();
   }
-
-  renderBoard(data);
 }
 
 async function restartGame() {
-  const response = await fetch("/api/restart", {
-    method: "POST",
-  });
+  if (busy) return;
 
-  if (!response.ok) {
-    alert("Could not restart the game.");
-    return;
+  busy = true;
+
+  try {
+    const response = await fetch("/api/new-game", {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify({
+        mode: modeSelector.value,
+      }),
+    });
+
+    if (!response.ok) {
+      throw new Error("Could not start a new game.");
+    }
+
+    await getGameState();
+  } catch (error) {
+    alert(error.message);
+  } finally {
+    busy = false;
+    await getGameState();
   }
-
-  await getGameState();
 }
 
 restartButton.addEventListener("click", restartGame);
 
-getGameState();
+getGameState().catch((error) => {
+  statusElement.textContent = error.message;
+});

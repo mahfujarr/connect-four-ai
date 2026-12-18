@@ -1,6 +1,7 @@
 
 <!DOCTYPE html>
 <html lang="en">
+
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
@@ -17,30 +18,37 @@
 
         <header>
             <h1>Connect Four</h1>
-            <p>Two-player strategy game</p>
+            <p>Adversarial Search and Game Tree</p>
         </header>
 
+        <section class="controls">
+
+            <label for="mode">Game Mode</label>
+
+            <select id="mode">
+                <option value="human">Human vs Human</option>
+                <option value="ai">Human vs AI</option>
+            </select>
+
+            <button id="restart">New Game</button>
+
+        </section>
+
         <section class="game-info">
-
-            <div id="status">
-                Red's turn
-            </div>
-
-            <button id="restart">
-                New Game
-            </button>
-
+            <div id="status">Red's turn</div>
         </section>
 
         <section id="board" class="board"></section>
 
         <footer>
             <span class="legend">
-                <span class="dot red"></span> Player 1
+                <span class="dot red"></span>
+                <span id="red-label">Player 1</span>
             </span>
 
             <span class="legend">
-                <span class="dot yellow"></span> Player 2
+                <span class="dot yellow"></span>
+                <span id="yellow-label">Player 2</span>
             </span>
         </footer>
 
