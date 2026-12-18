@@ -1,0 +1,52 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+    <title>Connect Four | AI Project</title>
+
+    <link rel="stylesheet"
+          href="{{ url_for('static', filename='style.css') }}">
+</head>
+
+<body>
+
+    <main class="container">
+
+        <header>
+            <h1>Connect Four</h1>
+            <p>Two-player strategy game</p>
+        </header>
+
+        <section class="game-info">
+
+            <div id="status">
+                Red's turn
+            </div>
+
+            <button id="restart">
+                New Game
+            </button>
+
+        </section>
+
+        <section id="board" class="board"></section>
+
+        <footer>
+            <span class="legend">
+                <span class="dot red"></span> Player 1
+            </span>
+
+            <span class="legend">
+                <span class="dot yellow"></span> Player 2
+            </span>
+        </footer>
+
+    </main>
+
+    <script src="{{ url_for('static', filename='script.js') }}"></script>
+
+</body>
+</html>

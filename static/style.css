@@ -1,0 +1,138 @@
+
+* {
+    box-sizing: border-box;
+    margin: 0;
+    padding: 0;
+}
+
+body {
+    font-family: Arial, sans-serif;
+    background: #f1f5f9;
+    color: #1e293b;
+    min-height: 100vh;
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    padding: 20px;
+}
+
+.container {
+    width: 100%;
+    max-width: 560px;
+    text-align: center;
+}
+
+header {
+    margin-bottom: 25px;
+}
+
+header h1 {
+    font-size: 32px;
+    margin-bottom: 8px;
+}
+
+header p {
+    color: #64748b;
+}
+
+.game-info {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 12px;
+    margin-bottom: 18px;
+}
+
+#status {
+    font-weight: bold;
+    font-size: 17px;
+}
+
+button {
+    border: none;
+    padding: 11px 18px;
+    border-radius: 6px;
+    background: #2563eb;
+    color: white;
+    cursor: pointer;
+    font-size: 14px;
+}
+
+button:hover {
+    background: #1d4ed8;
+}
+
+.board {
+    background: #2563eb;
+    padding: 12px;
+    border-radius: 12px;
+    display: grid;
+    grid-template-columns: repeat(7, minmax(0, 1fr));
+    gap: 8px;
+    width: 100%;
+}
+
+.cell {
+    aspect-ratio: 1;
+    border-radius: 50%;
+    background: #e2e8f0;
+    cursor: pointer;
+    border: 2px solid rgba(0, 0, 0, 0.08);
+    transition: background 0.15s;
+}
+
+.cell.red {
+    background: #ef4444;
+}
+
+.cell.yellow {
+    background: #facc15;
+}
+
+.cell:disabled {
+    cursor: not-allowed;
+    opacity: 1;
+}
+
+footer {
+    display: flex;
+    justify-content: center;
+    gap: 25px;
+    margin-top: 22px;
+}
+
+.legend {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    font-size: 14px;
+}
+
+.dot {
+    width: 14px;
+    height: 14px;
+    border-radius: 50%;
+}
+
+.dot.red {
+    background: #ef4444;
+}
+
+.dot.yellow {
+    background: #facc15;
+}
+
+@media (max-width: 480px) {
+    .board {
+        gap: 5px;
+        padding: 8px;
+    }
+
+    header h1 {
+        font-size: 26px;
+    }
+
+    #status {
+        font-size: 14px;
+    }
+}
