@@ -1,20 +1,25 @@
+
+from flask import Flask, render_template, request, jsonify, session
 import secrets
 
-from flask import Flask, jsonify, render_template, request, session
-
-from ai.minimax import get_best_move
 from game import (
-    AI,
-    PLAYER,
     create_board,
-    get_valid_locations,
-    is_draw,
     play_move,
+    get_valid_locations,
     winning_move,
+    is_draw,
+    PLAYER,
+    AI,
 )
 
+from ai.minimax import get_best_move
+from ai.heuristics import (
+    HEURISTICS,
+    count_immediate_wins,
+)
+
+
 app = Flask(__name__)
-app.config["SEND_FILE_MAX_AGE_DEFAULT"] = 0
 app.secret_key = secrets.token_hex(32)
 
 games = {}
@@ -29,32 +34,76 @@ def new_game(mode="human"):
         "game_over": False,
         "winner": None,
         "mode": mode,
+        "history": [],
+        "move_number": 0,
     }
 
     return game_id
 
 
 def process_move(game, col, piece):
-    """Process a move and update the game state."""
+    """Process a move and record its details."""
 
     if game["game_over"]:
         return False
 
-    row = play_move(game["board"], col, piece)
+    board = game["board"]
+
+    # Count opponent threats before the move.
+    opponent = AI if piece == PLAYER else PLAYER
+
+    threats_before = count_immediate_wins(
+        board,
+        opponent,
+    )
+
+    row = play_move(board, col, piece)
 
     if row is None:
         return False
 
-    if winning_move(game["board"], piece):
+    game["move_number"] += 1
+
+    # Determine whether the move wins.
+    is_winning = winning_move(board, piece)
+
+    # Check whether the move blocks an immediate threat.
+    threats_after = count_immediate_wins(
+        board,
+        opponent,
+    )
+
+    if is_winning:
+        move_type = "Winning"
+
+    elif threats_before > 0 and threats_after < threats_before:
+        move_type = "Blocking"
+
+    else:
+        move_type = "Normal"
+
+    # Record the move.
+    game["history"].append({
+        "move_number": game["move_number"],
+        "player": piece,
+        "player_name": "Human" if piece == PLAYER else "AI",
+        "column": col,
+        "row": row,
+        "move_type": move_type,
+        "board": [board_row[:] for board_row in board],
+    })
+
+    # Check game result.
+    if is_winning:
         game["game_over"] = True
         game["winner"] = piece
 
-    elif is_draw(game["board"]):
+    elif is_draw(board):
         game["game_over"] = True
         game["winner"] = None
 
     else:
-        game["current_player"] = AI if piece == PLAYER else PLAYER
+        game["current_player"] = opponent
 
     return True
 
@@ -67,12 +116,16 @@ def game_state(game):
         "game_over": game["game_over"],
         "winner": game["winner"],
         "mode": game["mode"],
+        "move_number": game["move_number"],
     }
 
 
 @app.route("/")
 def index():
-    if "game_id" not in session or session["game_id"] not in games:
+    if (
+        "game_id" not in session
+        or session["game_id"] not in games
+    ):
         session["game_id"] = new_game()
 
     return render_template("index.html")
@@ -121,20 +174,45 @@ def make_move():
     data = request.get_json(silent=True) or {}
     col = data.get("column")
 
-    if type(col) is not int or col not in get_valid_locations(game["board"]):
+    if (
+        type(col) is not int
+        or col not in get_valid_locations(game["board"])
+    ):
         return jsonify({"error": "Invalid column."}), 400
 
     if not process_move(game, col, game["current_player"]):
         return jsonify({"error": "Invalid move."}), 400
 
-    # AI automatically responds in Human vs AI mode.
+    # AI responds automatically in Human vs AI mode.
     if game["mode"] == "ai" and not game["game_over"]:
-        ai_col = get_best_move(game["board"])
+
+        ai_col = get_best_move(
+            game["board"],
+            heuristic=HEURISTICS["Combined Evaluation"],
+            piece=AI,
+        )
 
         if ai_col is not None:
             process_move(game, ai_col, AI)
 
     return jsonify(game_state(game))
+
+
+@app.route("/api/history")
+def get_history():
+    game_id = session.get("game_id")
+
+    if game_id not in games:
+        return jsonify({"error": "Game not found."}), 404
+
+    game = games[game_id]
+
+    return jsonify({
+        "history": game["history"],
+        "move_number": game["move_number"],
+        "game_over": game["game_over"],
+        "winner": game["winner"],
+    })
 
 
 if __name__ == "__main__":
