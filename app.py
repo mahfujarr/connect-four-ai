@@ -1,5 +1,7 @@
+import csv
+import io
 
-from flask import Flask, render_template, request, jsonify, session
+from flask import Flask, render_template, make_response, request, jsonify, session
 import secrets
 
 from game import (
@@ -214,6 +216,100 @@ def get_history():
         "winner": game["winner"],
     })
 
+
+@app.route("/api/game-report")
+def get_game_report():
+    game_id = session.get("game_id")
+
+    if game_id not in games:
+        return jsonify({"error": "Game not found."}), 404
+
+    game = games[game_id]
+    history = game["history"]
+
+    def player_stats(piece):
+        moves = [
+            move for move in history
+            if move["player"] == piece
+        ]
+
+        return {
+            "total_moves": len(moves),
+            "winning_moves": sum(
+                move["move_type"] == "Winning"
+                for move in moves
+            ),
+            "blocking_moves": sum(
+                move["move_type"] == "Blocking"
+                for move in moves
+            ),
+            "normal_moves": sum(
+                move["move_type"] == "Normal"
+                for move in moves
+            ),
+        }
+
+    human = player_stats(PLAYER)
+    ai = player_stats(AI)
+
+    if not game["game_over"]:
+        result = "In Progress"
+    elif game["winner"] == AI:
+        result = "AI Won"
+    elif game["winner"] == PLAYER:
+        result = "Human Won"
+    else:
+        result = "Draw"
+
+    return jsonify({
+        "mode": game["mode"],
+        "game_over": game["game_over"],
+        "result": result,
+        "winner": game["winner"],
+        "total_moves": len(history),
+        "human": human,
+        "ai": ai,
+    })
+
+
+@app.route("/api/download-history")
+def download_history():
+    game_id = session.get("game_id")
+
+    if game_id not in games:
+        return jsonify({"error": "Game not found."}), 404
+
+    game = games[game_id]
+
+    output = io.StringIO()
+
+    writer = csv.writer(output)
+
+    writer.writerow([
+        "Move Number",
+        "Player",
+        "Column",
+        "Row",
+        "Move Classification",
+    ])
+
+    for move in game["history"]:
+        writer.writerow([
+            move["move_number"],
+            move["player_name"],
+            move["column"] + 1,
+            move["row"] + 1,
+            move["move_type"],
+        ])
+
+    response = make_response(output.getvalue())
+
+    response.headers["Content-Type"] = "text/csv"
+    response.headers["Content-Disposition"] = (
+        "attachment; filename=connect_four_game_report.csv"
+    )
+
+    return response
 
 if __name__ == "__main__":
     app.run(debug=True)

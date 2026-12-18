@@ -1,60 +1,110 @@
-
-<!DOCTYPE html>
+<!doctype html>
 <html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
 
-<head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Connect Four AI</title>
 
-    <title>Connect Four | AI Project</title>
+    <link
+      rel="stylesheet"
+      href="{{ url_for('static', filename='style.css') }}"
+    />
 
-    <link rel="stylesheet"
-          href="{{ url_for('static', filename='style.css') }}">
-</head>
+    <script src="{{ url_for('static', filename='script.js') }}" defer></script>
+  </head>
 
-<body>
+  <body>
+    <div class="container">
+      <h1>Connect Four AI</h1>
+      <p class="subtitle">Minimax with Alpha-Beta Pruning</p>
 
-    <main class="container">
-
-        <header>
-            <h1>Connect Four</h1>
-            <p>Adversarial Search and Game Tree</p>
-        </header>
-
-        <section class="controls">
-
-            <label for="mode">Game Mode</label>
-
+      <div class="main-layout">
+        <div class="game-column">
+          <div class="controls">
             <select id="mode">
-                <option value="human">Human vs Human</option>
-                <option value="ai">Human vs AI</option>
+              <option value="human">Human vs Human</option>
+              <option value="ai">Human vs AI</option>
             </select>
 
             <button id="restart">New Game</button>
+          </div>
 
+          <div id="status">Loading game...</div>
+
+          <div class="game-info">
+            <span>Human: Red</span>
+            <span>AI: Yellow</span>
+          </div>
+
+          <div id="board" class="board"></div>
+        </div>
+
+        <section id="analysis-panel" class="analysis-panel">
+          <h2>Gameplay Analysis</h2>
+
+          <div class="analysis-summary">
+            <div class="summary-card">
+              <span>Total Moves</span>
+              <strong id="total-moves">0</strong>
+            </div>
+
+            <div class="summary-card">
+              <span>Human Moves</span>
+              <strong id="human-moves">0</strong>
+            </div>
+
+            <div class="summary-card">
+              <span>AI Moves</span>
+              <strong id="ai-moves">0</strong>
+            </div>
+          </div>
+
+          <h3>Move Classification</h3>
+
+          <div class="analysis-summary">
+            <div class="summary-card">
+              <span>Winning</span>
+              <strong id="winning-moves">0</strong>
+            </div>
+
+            <div class="summary-card">
+              <span>Blocking</span>
+              <strong id="blocking-moves">0</strong>
+            </div>
+
+            <div class="summary-card">
+              <span>Normal</span>
+              <strong id="normal-moves">0</strong>
+            </div>
+          </div>
+
+          <h3>Move History</h3>
+
+          <div id="move-history" class="move-history">
+            No moves recorded yet.
+          </div>
+
+          <h3>Game Replay</h3>
+
+          <div class="replay-controls">
+            <button id="previous-move">Previous</button>
+            <span id="replay-position">Move 0 / 0</span>
+            <button id="next-move">Next</button>
+          </div>
+
+          <div id="replay-board" class="board replay-board"></div>
+          <h3>Final Game Report</h3>
+
+          <div id="final-report" class="final-report">
+            <p>Play a game to generate the report.</p>
+          </div>
+
+          <button id="download-report" class="download-button">
+            Download Gameplay CSV
+          </button>
         </section>
-
-        <section class="game-info">
-            <div id="status">Red's turn</div>
-        </section>
-
-        <section id="board" class="board"></section>
-
-        <footer>
-            <span class="legend">
-                <span class="dot red"></span>
-                <span id="red-label">Player 1</span>
-            </span>
-
-            <span class="legend">
-                <span class="dot yellow"></span>
-                <span id="yellow-label">Player 2</span>
-            </span>
-        </footer>
-
-    </main>
-
-    <script src="{{ url_for('static', filename='script.js') }}"></script>
-
-</body>
+      </div>
+    </div>
+  </body>
 </html>

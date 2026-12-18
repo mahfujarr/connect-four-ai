@@ -1,64 +1,61 @@
 const boardElement = document.getElementById("board");
 const statusElement = document.getElementById("status");
-const restartButton = document.getElementById("restart");
 const modeSelector = document.getElementById("mode");
+const restartButton = document.getElementById("restart");
 
-const redLabel = document.getElementById("red-label");
-const yellowLabel = document.getElementById("yellow-label");
+const historyElement = document.getElementById("move-history");
+const replayBoardElement = document.getElementById("replay-board");
 
-let gameOver = false;
+let currentState = null;
+let moveHistory = [];
+let replayIndex = 0;
 let busy = false;
 
+const ROWS = 6;
+const COLS = 7;
+
 async function getGameState() {
-  const response = await fetch("/api/state");
+  try {
+    const response = await fetch("/api/state");
 
-  if (!response.ok) {
-    throw new Error("Could not load game.");
+    if (!response.ok) {
+      throw new Error("Could not load game state.");
+    }
+
+    currentState = await response.json();
+
+    modeSelector.value = currentState.mode;
+
+    renderBoard(currentState.board);
+    updateStatus();
+
+    await loadHistory();
+  } catch (error) {
+    statusElement.textContent = error.message;
+    console.error(error);
   }
-
-  const data = await response.json();
-
-  modeSelector.value = data.mode;
-
-  updateLabels(data.mode);
-  renderBoard(data);
 }
 
-function updateLabels(mode) {
-  redLabel.textContent = "Player 1";
-
-  yellowLabel.textContent = mode === "ai" ? "AI (Minimax)" : "Player 2";
-}
-
-function renderBoard(data) {
+function renderBoard(board) {
   boardElement.innerHTML = "";
 
-  gameOver = data.game_over;
-
-  for (let row = 0; row < 6; row++) {
-    for (let col = 0; col < 7; col++) {
+  for (let row = 0; row < ROWS; row++) {
+    for (let col = 0; col < COLS; col++) {
       const cell = document.createElement("button");
-
       cell.className = "cell";
 
-      const value = data.board[row][col];
-
-      if (value === 1) {
-        cell.classList.add("red");
-      }
-
-      if (value === 2) {
-        cell.classList.add("yellow");
+      if (board[row][col] === 1) {
+        cell.classList.add("player-one");
+      } else if (board[row][col] === 2) {
+        cell.classList.add("player-two");
       }
 
       cell.disabled =
-        gameOver ||
         busy ||
-        value !== 0 ||
-        !data.valid_moves.includes(col) ||
-        (data.mode === "ai" && data.current_player !== 1);
-
-      cell.setAttribute("aria-label", `Row ${row + 1}, column ${col + 1}`);
+        currentState.game_over ||
+        board[row][col] !== 0 ||
+        !currentState.valid_moves.includes(col) ||
+        (currentState.mode === "ai" && currentState.current_player !== 1);
 
       cell.addEventListener("click", () => {
         makeMove(col);
@@ -67,41 +64,38 @@ function renderBoard(data) {
       boardElement.appendChild(cell);
     }
   }
-
-  updateStatus(data);
 }
 
-function updateStatus(data) {
-  if (data.game_over) {
-    if (data.winner === 1) {
-      statusElement.textContent = "Red wins!";
-    } else if (data.winner === 2) {
-      statusElement.textContent =
-        data.mode === "ai" ? "AI wins!" : "Yellow wins!";
+function updateStatus() {
+  const isAiMode = currentState.mode === "ai";
+  const player1Label = isAiMode ? "Human" : "Red";
+  const player2Label = isAiMode ? "AI" : "Yellow";
+
+  if (currentState.game_over) {
+    if (currentState.winner === 1) {
+      statusElement.textContent = `${player1Label} wins!`;
+    } else if (currentState.winner === 2) {
+      statusElement.textContent = `${player2Label} wins!`;
     } else {
-      statusElement.textContent = "It's a draw!";
+      statusElement.textContent = "Game ended in a draw.";
     }
-
-    return;
-  }
-
-  if (busy) {
-    statusElement.textContent = "Processing...";
-    return;
-  }
-
-  if (data.current_player === 1) {
-    statusElement.textContent = "Red's turn";
+  } else if (busy) {
+    statusElement.textContent = isAiMode
+      ? "AI is thinking..."
+      : "Processing...";
+  } else if (currentState.current_player === 1) {
+    statusElement.textContent = `${player1Label}'s turn`;
   } else {
-    statusElement.textContent =
-      data.mode === "ai" ? "AI is thinking..." : "Yellow's turn";
+    statusElement.textContent = `${player2Label}'s turn`;
   }
 }
 
 async function makeMove(column) {
-  if (gameOver || busy) return;
+  if (busy) return;
 
   busy = true;
+  renderBoard(currentState.board);
+  updateStatus();
 
   try {
     const response = await fetch("/api/move", {
@@ -118,10 +112,10 @@ async function makeMove(column) {
       throw new Error(data.error || "Move failed.");
     }
 
-    renderBoard(data);
+    currentState = data;
   } catch (error) {
-    alert(error.message);
-    await getGameState();
+    console.error(error);
+    statusElement.textContent = error.message;
   } finally {
     busy = false;
     await getGameState();
@@ -132,6 +126,7 @@ async function restartGame() {
   if (busy) return;
 
   busy = true;
+  renderBoard(currentState.board);
 
   try {
     const response = await fetch("/api/new-game", {
@@ -145,20 +140,231 @@ async function restartGame() {
     });
 
     if (!response.ok) {
-      throw new Error("Could not start a new game.");
+      throw new Error("Could not restart game.");
     }
+
+    replayIndex = 0;
+    moveHistory = [];
 
     await getGameState();
   } catch (error) {
-    alert(error.message);
+    console.error(error);
+    statusElement.textContent = error.message;
   } finally {
     busy = false;
     await getGameState();
   }
 }
 
+async function loadHistory() {
+  try {
+    const response = await fetch("/api/history");
+
+    if (!response.ok) {
+      throw new Error("Could not load move history.");
+    }
+
+    const data = await response.json();
+
+    moveHistory = data.history;
+
+    updateAnalysis();
+    renderHistory();
+
+    if (replayIndex > moveHistory.length) {
+      replayIndex = moveHistory.length;
+    }
+
+    renderReplay();
+    await loadFinalReport();
+  } catch (error) {
+    console.error(error);
+  }
+}
+
+function updateAnalysis() {
+  const humanMoves = moveHistory.filter((move) => move.player === 1).length;
+
+  const aiMoves = moveHistory.filter((move) => move.player === 2).length;
+
+  const winningMoves = moveHistory.filter(
+    (move) => move.move_type === "Winning",
+  ).length;
+
+  const blockingMoves = moveHistory.filter(
+    (move) => move.move_type === "Blocking",
+  ).length;
+
+  const normalMoves = moveHistory.filter(
+    (move) => move.move_type === "Normal",
+  ).length;
+
+  document.getElementById("total-moves").textContent = moveHistory.length;
+
+  document.getElementById("human-moves").textContent = humanMoves;
+
+  document.getElementById("ai-moves").textContent = aiMoves;
+
+  document.getElementById("winning-moves").textContent = winningMoves;
+
+  document.getElementById("blocking-moves").textContent = blockingMoves;
+
+  document.getElementById("normal-moves").textContent = normalMoves;
+}
+
+function renderHistory() {
+  historyElement.innerHTML = "";
+
+  if (moveHistory.length === 0) {
+    historyElement.textContent = "No moves recorded yet.";
+    return;
+  }
+
+  moveHistory.forEach((move, index) => {
+    const item = document.createElement("div");
+
+    item.className = "history-item";
+
+    item.innerHTML = `
+            <span>Move ${move.move_number}</span>
+            <span>${move.player_name}</span>
+            <span>Column ${move.column + 1}</span>
+            <span class="move-type ${move.move_type.toLowerCase()}">
+                ${move.move_type}
+            </span>
+        `;
+
+    item.addEventListener("click", () => {
+      replayIndex = index + 1;
+      renderReplay();
+    });
+
+    historyElement.appendChild(item);
+  });
+}
+
+function renderReplay() {
+  const emptyBoard = Array.from({ length: ROWS }, () => Array(COLS).fill(0));
+
+  let board = emptyBoard;
+
+  if (replayIndex > 0) {
+    board = moveHistory[replayIndex - 1].board;
+  }
+
+  replayBoardElement.innerHTML = "";
+
+  for (let row = 0; row < ROWS; row++) {
+    for (let col = 0; col < COLS; col++) {
+      const cell = document.createElement("div");
+      cell.className = "cell";
+
+      if (board[row][col] === 1) {
+        cell.classList.add("player-one");
+      } else if (board[row][col] === 2) {
+        cell.classList.add("player-two");
+      }
+
+      replayBoardElement.appendChild(cell);
+    }
+  }
+
+  document.getElementById("replay-position").textContent =
+    `Move ${replayIndex} / ${moveHistory.length}`;
+
+  document.getElementById("previous-move").disabled = replayIndex === 0;
+
+  document.getElementById("next-move").disabled =
+    replayIndex === moveHistory.length;
+}
+
+document.getElementById("previous-move").addEventListener("click", () => {
+  if (replayIndex > 0) {
+    replayIndex--;
+    renderReplay();
+  }
+});
+
+document.getElementById("next-move").addEventListener("click", () => {
+  if (replayIndex < moveHistory.length) {
+    replayIndex++;
+    renderReplay();
+  }
+});
+
 restartButton.addEventListener("click", restartGame);
 
-getGameState().catch((error) => {
-  statusElement.textContent = error.message;
+getGameState();
+
+async function loadFinalReport() {
+  try {
+    const response = await fetch("/api/game-report");
+
+    if (!response.ok) {
+      throw new Error("Could not load final report.");
+    }
+
+    const report = await response.json();
+
+    const container = document.getElementById("final-report");
+
+    if (report.mode !== "ai") {
+      container.textContent =
+        "Final performance analysis is available in Human vs AI mode.";
+      return;
+    }
+
+    const human = report.human;
+    const ai = report.ai;
+
+    const percentage = (value, total) => {
+      if (total === 0) return "0.0";
+
+      return ((value / total) * 100).toFixed(1);
+    };
+
+    container.innerHTML = `
+            <div class="report-result">
+                <h4>Game Result: ${report.result}</h4>
+                <p>Total Moves: ${report.total_moves}</p>
+                <p>Game Status: ${
+                  report.game_over ? "Completed" : "In Progress"
+                }</p>
+            </div>
+
+            <div class="report-grid">
+
+                <div class="report-card">
+                    <h4>Human Performance</h4>
+                    <p>Total Moves: ${human.total_moves}</p>
+                    <p>Winning Moves: ${human.winning_moves}</p>
+                    <p>Blocking Moves: ${human.blocking_moves}</p>
+                    <p>Normal Moves: ${human.normal_moves}</p>
+                    <p>Winning Move %: ${percentage(
+                      human.winning_moves,
+                      human.total_moves,
+                    )}%</p>
+                </div>
+
+                <div class="report-card">
+                    <h4>AI Performance</h4>
+                    <p>Total Moves: ${ai.total_moves}</p>
+                    <p>Winning Moves: ${ai.winning_moves}</p>
+                    <p>Blocking Moves: ${ai.blocking_moves}</p>
+                    <p>Normal Moves: ${ai.normal_moves}</p>
+                    <p>Winning Move %: ${percentage(
+                      ai.winning_moves,
+                      ai.total_moves,
+                    )}%</p>
+                </div>
+
+            </div>
+        `;
+  } catch (error) {
+    console.error(error);
+  }
+}
+
+document.getElementById("download-report").addEventListener("click", () => {
+  window.location.href = "/api/download-history";
 });
