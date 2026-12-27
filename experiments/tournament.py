@@ -2,6 +2,12 @@ import argparse
 import csv
 import itertools
 import os
+import sys
+from pathlib import Path
+
+if not __package__:
+    sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+
 from ai.heuristics import HEURISTICS
 from ai.minimax import SEARCH_DEPTH, get_best_move
 from game import create_board, get_valid_locations, play_move, winning_move
