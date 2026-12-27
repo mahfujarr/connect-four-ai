@@ -6,16 +6,15 @@ from pathlib import Path
 from game import (
     create_board,
     get_valid_locations,
-    get_next_open_row,
-    drop_piece,
+    play_move,
     winning_move,
     is_draw,
     PLAYER,
     AI,
 )
 
-from ai.minimax import get_best_move
-from ai.heuristics import HEURISTICS
+from ai.minimax import SEARCH_DEPTH, get_best_move
+from ai.heuristics import HEURISTICS, count_immediate_wins
 
 
 RESULTS_DIR = Path(__file__).resolve().parent.parent / "results"
@@ -26,28 +25,13 @@ OUTPUT_FILE = RESULTS_DIR / "human_vs_ai_comparison.csv"
 
 def print_board(board):
     print("\n 1 2 3 4 5 6 7")
-    for board_row in reversed(board):
+    for board_row in board:
         print(
             "|" + "|".join(
                 " " if cell == 0 else ("X" if cell == PLAYER else "O")
                 for cell in board_row
             ) + "|"
         )
-
-
-def count_player_threats(board, piece):
-    """Count immediate winning moves available to a player."""
-    threats = 0
-
-    for col in get_valid_locations(board):
-        temp = [row[:] for row in board]
-        row = get_next_open_row(temp, col)
-        temp[row][col] = piece
-
-        if winning_move(temp, piece):
-            threats += 1
-
-    return threats
 
 
 def play_game(depth, heuristic_name, heuristic):
@@ -87,7 +71,7 @@ def play_game(depth, heuristic_name, heuristic):
         else:
             print("\nAI is thinking...")
 
-            threats_before = count_player_threats(board, PLAYER)
+            threats_before = count_immediate_wins(board, PLAYER)
 
             col = get_best_move(
                 board,
@@ -100,31 +84,22 @@ def play_game(depth, heuristic_name, heuristic):
                 result = "Draw"
                 break
 
-            # Simulate the AI move for classification.
-            temp = [row[:] for row in board]
-            row = get_next_open_row(temp, col)
-            temp[row][col] = AI
-
-            if winning_move(temp, AI):
-                ai_winning_moves += 1
-
-            else:
-                threats_after = count_player_threats(temp, PLAYER)
-
-                if threats_after < threats_before:
-                    ai_blocking_moves += 1
-                else:
-                    ai_normal_moves += 1
-
             print(f"AI chooses column {col + 1}.")
 
-        row = get_next_open_row(board, col)
-        drop_piece(board, row, col, current_player)
+        play_move(board, col, current_player)
         move_number += 1
-
         print_board(board)
 
-        if winning_move(board, current_player):
+        won = winning_move(board, current_player)
+        if current_player == AI:
+            if won:
+                ai_winning_moves += 1
+            elif count_immediate_wins(board, PLAYER) < threats_before:
+                ai_blocking_moves += 1
+            else:
+                ai_normal_moves += 1
+
+        if won:
             result = "Human" if current_player == PLAYER else "AI"
             print(f"\n{result} wins!")
             break
@@ -193,8 +168,8 @@ def main():
     parser.add_argument(
         "--depth",
         type=int,
-        default=5,
-        help="Minimax search depth (default: 5)",
+        default=SEARCH_DEPTH,
+        help="Minimax search depth (default: %(default)s)",
     )
 
     args = parser.parse_args()

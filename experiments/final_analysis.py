@@ -7,10 +7,6 @@ matplotlib.use("Agg")
 import matplotlib.pyplot as plt
 
 
-# --------------------------------------------------
-# PATHS
-# --------------------------------------------------
-
 ROOT = Path(__file__).resolve().parent.parent
 RESULTS = ROOT / "results"
 PLOTS = RESULTS / "plots"
@@ -18,10 +14,7 @@ PLOTS = RESULTS / "plots"
 PLOTS.mkdir(parents=True, exist_ok=True)
 
 MATCHUP_FILE = RESULTS / "matchup_results.csv"
-SUMMARY_FILE = RESULTS / "results.csv"
-LEADERBOARD_FILE = RESULTS / "leaderboard.csv"
-OLD_REPORT_FILE = RESULTS / "analysis_report.txt"
-HUMAN_FILE = RESULTS / "human_vs_ai_results.csv"
+HUMAN_FILE = RESULTS / "human_vs_ai_comparison.csv"
 
 REPORT_FILE = RESULTS / "final_project_analysis.txt"
 FINAL_LEADERBOARD = RESULTS / "final_leaderboard.csv"
@@ -33,10 +26,6 @@ HEURISTICS = [
     "Combined Evaluation",
 ]
 
-
-# --------------------------------------------------
-# HELPER FUNCTIONS
-# --------------------------------------------------
 
 def read_csv(path):
     with path.open("r", newline="", encoding="utf-8-sig") as file:
@@ -56,9 +45,6 @@ def percentage(value, total):
 def verify_files():
     required = [
         MATCHUP_FILE,
-        SUMMARY_FILE,
-        LEADERBOARD_FILE,
-        OLD_REPORT_FILE,
         HUMAN_FILE,
     ]
 
@@ -70,14 +56,10 @@ def verify_files():
         )
 
 
-# --------------------------------------------------
-# TOURNAMENT ANALYSIS
-# --------------------------------------------------
-
 def analyze_tournament():
     matchups = read_csv(MATCHUP_FILE)
 
-    stats = {
+    counts = {
         name: {
             "Games": 0,
             "Wins": 0,
@@ -98,7 +80,7 @@ def analyze_tournament():
         b_wins = int(match["Agent B Wins"])
         draws = int(match["Draws"])
 
-        if agent_a not in stats or agent_b not in stats:
+        if agent_a not in counts or agent_b not in counts:
             raise ValueError(f"Unknown heuristic: {agent_a} or {agent_b}")
 
         if a_wins + b_wins + draws != games:
@@ -106,19 +88,20 @@ def analyze_tournament():
                 f"Inconsistent matchup data: {agent_a} vs {agent_b}"
             )
 
-        stats[agent_a]["Games"] += games
-        stats[agent_a]["Wins"] += a_wins
-        stats[agent_a]["Losses"] += b_wins
-        stats[agent_a]["Draws"] += draws
+        counts[agent_a]["Games"] += games
+        counts[agent_a]["Wins"] += a_wins
+        counts[agent_a]["Losses"] += b_wins
+        counts[agent_a]["Draws"] += draws
 
-        stats[agent_b]["Games"] += games
-        stats[agent_b]["Wins"] += b_wins
-        stats[agent_b]["Losses"] += a_wins
-        stats[agent_b]["Draws"] += draws
+        counts[agent_b]["Games"] += games
+        counts[agent_b]["Wins"] += b_wins
+        counts[agent_b]["Losses"] += a_wins
+        counts[agent_b]["Draws"] += draws
 
         total_matchup_games += games
 
-    for name, row in stats.items():
+    stats = {}
+    for name, row in counts.items():
         games = row["Games"]
         wins = row["Wins"]
         losses = row["Losses"]
@@ -127,12 +110,16 @@ def analyze_tournament():
         if games == 0 or wins + losses + draws != games:
             raise ValueError(f"Invalid aggregate statistics for {name}")
 
-        row["Win Rate (%)"] = percentage(wins, games)
-        row["Loss Rate (%)"] = percentage(losses, games)
-        row["Draw Rate (%)"] = percentage(draws, games)
-        row["Win/Loss Ratio"] = ratio(wins, losses)
-        row["Points"] = wins + 0.5 * draws
-        row["Points Rate (%)"] = percentage(row["Points"], games)
+        points = wins + 0.5 * draws
+        stats[name] = {
+            **row,
+            "Win Rate (%)": percentage(wins, games),
+            "Loss Rate (%)": percentage(losses, games),
+            "Draw Rate (%)": percentage(draws, games),
+            "Win/Loss Ratio": ratio(wins, losses),
+            "Points": points,
+            "Points Rate (%)": percentage(points, games),
+        }
 
     return stats, matchups, total_matchup_games
 
@@ -171,10 +158,6 @@ def save_leaderboard(stats):
 
     return ranking
 
-
-# --------------------------------------------------
-# HUMAN VS AI ANALYSIS
-# --------------------------------------------------
 
 def analyze_human_games():
     records = read_csv(HUMAN_FILE)
@@ -215,10 +198,6 @@ def analyze_human_games():
         "AI Normal Move Rate": percentage(ai_normal, ai_total_moves),
     }
 
-
-# --------------------------------------------------
-# CHART GENERATION
-# --------------------------------------------------
 
 def generate_charts(stats, matchups):
     ranking = sorted(
@@ -324,10 +303,6 @@ def generate_charts(stats, matchups):
     plt.close()
 
 
-# --------------------------------------------------
-# FINAL TEXT REPORT
-# --------------------------------------------------
-
 def save_report(stats, ranking, total_games, human):
     lines = []
 
@@ -420,15 +395,14 @@ def save_report(stats, ranking, total_games, human):
     add("\n6. EXPERIMENTAL LIMITATIONS")
     add("-" * 72)
     add(
-        "- Tournament results depend on the selected heuristics, "
-        "search depth, and move ordering."
+        "- Fixed openings and tie-breaking repeat the same game for each starting order."
     )
     add(
         "- The tournament evaluates AI agents against one another, "
         "not against a large human participant group."
     )
     add(
-        "- Only two manually played Human vs AI games were recorded."
+        f"- The human comparison covers {human['Games']} games."
     )
     add(
         "- The AI move classification is based on immediate wins "
@@ -453,10 +427,6 @@ def save_report(stats, ranking, total_games, human):
 
     REPORT_FILE.write_text("\n".join(lines), encoding="utf-8")
 
-
-# --------------------------------------------------
-# MAIN
-# --------------------------------------------------
 
 def main():
     verify_files()
